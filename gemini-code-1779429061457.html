@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>はらぺこ怪獣のフルーツ仕分けバトル（30秒ver）</title>
+    <style>
+        /* 全体スタイリング */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
+            background-color: #ffeb3b;
+        }
+
+        /* 画面分割 */
+        .game-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* プレイヤー陣地共通 */
+        .player-side {
+            flex: 1;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+            transition: background-color 0.3s;
+        }
+        #p1-side {
+            background-color: #ff9800; /* オレンジ */
+            border-right: 8px dashed #fff;
+        }
+        #p2-side {
+            background-color: #4caf50; /* グリーン */
+        }
+
+        /* UI情報表示 */
+        .ui-container {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .player-name {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 3px 3px 0px #000;
+            margin-bottom: 5px;
+        }
+        .score-board {
+            font-size: 5rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 4px 4px 0px #333;
+            background: rgba(0,0,0,0.2);
+            padding: 10px 30px;
+            border-radius: 20px;
+        }
+        .timer-board {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #ffeb3b;
+            text-shadow: 3px 3px 0px #000;
+            margin-top: 10px;
+            background: rgba(0,0,0,0.4);
+            padding: 5px 20px;
+            border-radius: 15px;
+        }
+
+        /* 怪獣（下部に固定） */
+        .kaiju {
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11rem;
+            pointer-events: none;
+            z-index: 5;
+            transition: transform 0.1s ease;
+        }
+        .kaiju.eat {
+            transform: translateX(-50%) scale(1.3);
+        }
+        .kaiju.bad {
+            transform: translateX(-50%) rotate(15deg) scale(0.9);
+        }
+
+        /* 落ちてくるアイテム */
+        .falling-item {
+            position: absolute;
+            font-size: 5.5rem;
+            cursor: pointer;
+            z-index: 2;
+            animation: fall linear forwards;
+            touch-action: manipulation;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-100px) rotate(0deg); }
+            100% { transform: translateY(105vh) rotate(360deg); }
+        }
+
+        /* タップエフェクト */
+        .effect-text {
+            position: absolute;
+            font-size: 3.5rem;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 6;
+            animation: popUp 0.6s ease-out forwards;
+            text-shadow: 3px 3px 0px #fff;
+        }
+        @keyframes popUp {
+            0% { transform: scale(0.5); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1.2); opacity: 0; }
+        }
+
+        /* スタート・リザルト画面のオーバーレイ */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            color: white;
+            text-align: center;
+        }
+        .overlay-title {
+            font-size: 4rem;
+            color: #ffeb3b;
+            text-shadow: 4px 4px 0px #ff5722;
+            margin-bottom: 20px;
+            padding: 0 20px;
+        }
+        .overlay-desc {
+            font-size: 1.8rem;
+            margin-bottom: 40px;
+            line-height: 1.6;
+            color: #fff;
+            max-width: 80%;
+        }
+        
+        /* ボタンエリアと各種ボタン */
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 80%;
+            max-width: 500px;
+        }
+        .btn {
+            font-size: 2.8rem;
+            padding: 15px 40px;
+            color: white;
+            border: 6px solid white;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s;
+            text-align: center;
+        }
+        .btn-orange {
+            background: #ff5722;
+            box-shadow: 0 10px 0 #bc4216;
+        }
+        .btn-orange:active {
+            transform: translateY(6px);
+            box-shadow: 0 4px 0 #bc4216;
+        }
+        .btn-blue {
+            background: #2196f3;
+            box-shadow: 0 10px 0 #0b69b3;
+        }
+        .btn-blue:active {
+            transform: translateY(6px);
+            box-shadow: 0 4px 0 #0b69b3;
+        }
+
+        /* 勝敗結果表示 */
+        .winner-title {
+            font-size: 6rem;
+            color: #fff;
+            text-shadow: 5px 5px 0px #333;
+            margin-bottom: 10px;
+            animation: bounce 0.5s infinite alternate;
+        }
+        @keyframes bounce {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+        .final-scores {
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+            background: rgba(255,255,255,0.2);
+            padding: 15px 40px;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div id="p1-side" class="player-side">
+            <div class="ui-container">
+                <div class="player-name">あか怪獣 🦖</div>
+                <div id="p1-score" class="score-board">0</div>
+                <div id="p1-timer" class="timer-board">30</div>
+            </div>
+            <div id="p1-kaiju" class="kaiju">🦖</div>
+        </div>
+
+        <div id="p2-side" class="player-side">
+            <div class="ui-container">
+                <div class="player-name">あお怪獣 🦕</div>
+                <div id="p2-score" class="score-board">0</div>
+                <div id="p2-timer" class="timer-board">30</div>
+            </div>
+            <div id="p2-kaiju" class="kaiju">🦕</div>
+        </div>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+        <h1 class="overlay-title">はらぺこ怪獣の<br>フルーツ仕分けバトル！</h1>
+        <p class="overlay-desc">
+            【30びょう 1ぽんしょうぶ！】<br>
+            おなかがすいた怪獣さんたちにフルーツをたべさせてあげよう！<br>
+            石（🪨）や 葉っぱ（🍂）や 虫（🐛）をさわると「ペッ！」ってなっちゃうよ！
+        </p>
+        <div class="btn-group">
+            <button class="btn btn-orange" onclick="startGame()">スタート！</button>
+        </div>
+    </div>
+
+    <div id="result-overlay" class="overlay" style="display: none;">
+        <h1 id="winner-text" class="winner-title">あか怪獣の勝ち！</h1>
+        <div id="final-scores" class="final-scores"></div>
+        <div class="btn-group">
+            <button class="btn btn-orange" onclick="startGame()">もういっかい遊ぶ</button>
+            <button class="btn btn-blue" onclick="backToTitle()">タイトルにもどる</button>
+        </div>
+    </div>
+
+    <script>
+        const GAME_DURATION = 30; 
+        const OBSTACLES = ['🪨', '🍂', '🐛'];
+        
+        let p1Score = 0;
+        let p2Score = 0;
+        let timeLeft = GAME_DURATION;
+        let gameInterval = null;
+        let spawnIntervals = [];
+        let isGameActive = false;
+
+        const p1ScoreEl = document.getElementById('p1-score');
+        const p2ScoreEl = document.getElementById('p2-score');
+        const p1TimerEl = document.getElementById('p1-timer');
+        const p2TimerEl = document.getElementById('p2-timer');
+        const startOverlay = document.getElementById('start-overlay');
+        const resultOverlay = document.getElementById('result-overlay');
+        const finalScoresEl = document.getElementById('final-scores');
+
+        // ゲーム開始関数
+        function startGame() {
+            p1Score = 0;
+            p2Score = 0;
+            timeLeft = GAME_DURATION;
+            isGameActive = true;
+            
+            p1ScoreEl.innerText = p1Score;
+            p2ScoreEl.innerText = p2Score;
+            p1TimerEl.innerText = timeLeft;
+            p2TimerEl.innerText = timeLeft;
+
+            startOverlay.style.display = 'none';
+            resultOverlay.style.display = 'none';
+
+            clearInterval(gameInterval);
+            spawnIntervals.forEach(id => clearInterval(id));
+            spawnIntervals = [];
+
+            document.querySelectorAll('.falling-item').forEach(el => el.remove());
+
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                p1TimerEl.innerText = timeLeft;
+                p2TimerEl.innerText = timeLeft;
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            spawnIntervals.push(setInterval(() => spawnItem('p1'), 350));
+            spawnIntervals.push(setInterval(() => spawnItem('p2'), 350));
+        }
+
+        // ★ タイトル（最初の説明画面）にもどる関数
+        function backToTitle() {
+            // リセットと初期化
+            isGameActive = false;
+            clearInterval(gameInterval);
+            spawnIntervals.forEach(id => clearInterval(id));
+            document.querySelectorAll('.falling-item').forEach(el => el.remove());
+            
+            p1ScoreEl.innerText = 0;
+            p2ScoreEl.innerText = 0;
+            p1TimerEl.innerText = GAME_DURATION;
+            p2TimerEl.innerText = GAME_DURATION;
+
+            // オーバーレイの切り替え
+            resultOverlay.style.display = 'none';
+            startOverlay.style.display = 'flex';
+        }
+
+        // アイテムを生成する
+        function spawnItem(player) {
+            if (!isGameActive) return;
+
+            const sideEl = document.getElementById(`${player}-side`);
+            const itemEl = document.createElement('div');
+            itemEl.classList.add('falling-item');
+
+            const isFruit = Math.random() < 0.7;
+            let type = '';
+            let emoji = '';
+
+            if (isFruit) {
+                type = 'fruit';
+                const fList = ['🍎', '🍊', '🍇', '🍓', '🍌', '🍉', '🍍', '🍈'];
+                emoji = fList[Math.floor(Math.random() * fList.length)];
+            } else {
+                type = 'obstacle';
+                emoji = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
+            }
+
+            itemEl.innerText = emoji;
+            
+            const randomX = Math.random() * 75 + 5;
+            itemEl.style.left = `${randomX}%`;
+
+            const duration = Math.random() * 2 + 2.5; 
+            itemEl.style.animationDuration = `${duration}s`;
+
+            const handleTap = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!isGameActive) return;
+
+                const rect = itemEl.getBoundingClientRect();
+                const tapX = rect.left + window.scrollX;
+                const tapY = rect.top + window.scrollY;
+
+                if (type === 'fruit') {
+                    if (player === 'p1') {
+                        p1Score++;
+                        p1ScoreEl.innerText = p1Score;
+                    } else {
+                        p2Score++;
+                        p2ScoreEl.innerText = p2Score;
+                    }
+                    createEffect(sideEl, tapX, tapY, 'もぐもぐ！🍖', '#ffeb3b');
+                    animateKaiju(player, 'eat');
+                } else {
+                    createEffect(sideEl, tapX, tapY, 'ペッ！苦い！👅', '#ff1744');
+                    animateKaiju(player, 'bad');
+                }
+
+                itemEl.remove();
+            };
+
+            itemEl.addEventListener('touchstart', handleTap, { passive: false });
+            itemEl.addEventListener('mousedown', handleTap);
+
+            sideEl.appendChild(itemEl);
+
+            itemEl.addEventListener('animationend', () => {
+                itemEl.remove();
+            });
+        }
+
+        // タップエフェクト
+        function createEffect(parent, x, y, text, color) {
+            const effect = document.createElement('div');
+            effect.classList.add('effect-text');
+            effect.innerText = text;
+            effect.style.color = color;
+            
+            const parentRect = parent.getBoundingClientRect();
+            const relativeX = x - parentRect.left;
+            const relativeY = y - parentRect.top;
+
+            effect.style.left = `${relativeX}px`;
+            effect.style.top = `${relativeY}px`;
+
+            parent.appendChild(effect);
+            setTimeout(() => effect.remove(), 600);
+        }
+
+        // 怪獣アニメーション
+        function animateKaiju(player, className) {
+            const kaiju = document.getElementById(`${player}-kaiju`);
+            kaiju.classList.add(className);
+            setTimeout(() => {
+                kaiju.classList.remove(className);
+            }, 300);
+        }
+
+        // ゲーム終了処理
+        function endGame() {
+            isGameActive = false;
+            clearInterval(gameInterval);
+            spawnIntervals.forEach(id => clearInterval(id));
+
+            let resultMessage = '';
+            if (p1Score > p2Score) {
+                resultMessage = '🏆 あか怪獣 の かち！ 🦖';
+            } else if (p2Score > p1Score) {
+                resultMessage = '🏆 あお怪獣 の かち！ 🦕';
+            } else {
+                resultMessage = '🤝 おんなじ！ ひきわけ！ 🤝';
+            }
+
+            document.getElementById('winner-text').innerText = resultMessage;
+            document.getElementById('final-scores').innerText = `あか怪獣：${p1Score}てん ｜ あお怪獣：${p2Score}てん`;
+            
+            resultOverlay.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
